@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#1B2A41" />
+<title>Exam Prep Study Hub</title>
+<link rel="manifest" href="manifest.json" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2220%22 fill=%22%23C0392B%22/><text x=%2250%22 y=%2265%22 font-size=%2250%22 text-anchor=%22middle%22 fill=%22white%22>अ</text></svg>" />
+<link rel="apple-touch-icon" href="icon-192.png" />
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap');
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: #FAF6EE;
+    background-image: radial-gradient(circle at 1px 1px, rgba(27,42,65,0.06) 1px, transparent 0);
+    background-size: 22px 22px;
+    font-family: 'Noto Sans Devanagari', 'Poppins', sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button, input { font-family: inherit; }
+  .focus-ring:focus-visible { outline: 3px solid #C0392B; outline-offset: 2px; }
+  @keyframes stampIn {
+    from { opacity: 0; transform: scale(0.9) rotate(-2deg); }
+    to { opacity: 1; transform: scale(1) rotate(0deg); }
+  }
+  .card-anim { animation: stampIn 0.35s ease both; }
+  @media (prefers-reduced-motion: reduce) { .card-anim { animation: none; } }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+<script type="text/babel" data-presets="react">
+const { useState, useEffect, useRef, useCallback } = React;
+
+const fmt = (totalSeconds) => {
+  const h = Math.floor(totalSeconds / 3600);
+  const m = Math.floor((totalSeconds % 3600) / 60);
+  const s = totalSeconds % 60;
+  const mm = String(m).padStart(2, "0");
+  const ss = String(s).padStart(2, "0");
+  if (h > 0) return `${h}:${mm}:${ss}`;
+  return `${mm}:${ss}`;
+};
+
+const PALETTE = [
+  { tag: "#C0392B", soft: "#F6E3DF" },
+  { tag: "#1B6B5B", soft: "#DCEDE6" },
+  { tag: "#1B2A41", soft: "#E2E6ED" },
+  { tag: "#9A6B1F", soft: "#F2E6CC" },
+  { tag: "#5B4B8A", soft: "#E7E2F2" },
+  { tag: "#2C6E8C", soft: "#DFEAF0" },
+];
+
+const DEFAULT_SUBJECTS = [
+  { id: "gk", name: "GK (सामान्य ज्ञान)", note: "इतिहास, भूगोल, विज्ञान", colorIdx: 0, seconds: 0 },
+  { id: "marathi", name: "मराठी व्याकरण", note: "व्याकरण, साहित्य", colorIdx: 1, seconds: 0 },
+  { id: "english", name: "English", note: "Grammar & Vocabulary", colorIdx: 2, seconds: 0 },
+  { id: "current", name: "चालू घडामोडी", note: "Current Affairs", colorIdx: 3, seconds: 0 },
+  { id: "rto", name: "RTO", note: "वाहतूक नियम व चिन्हे", colorIdx: 4, seconds: 0 },
+  { id: "math", name: "गणित (Math)", note: "अंकगणित, बुद्धिमत्ता चाचणी", colorIdx: 5, seconds: 0 },
+];
+
+const STORAGE_KEY = "study-subjects-v1";
+
+function loadSubjects() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch (e) {}
+  return DEFAULT_SUBJECTS;
+}
+
+function App() {
+  const [subjects, setSubjects] = useState(loadSubjects);
+  const [activeId, setActiveId] = useState(null);
+  const [editing, setEditing] = useState(null);
+  const [draftName, setDraftName] = useState("");
+  const [draftNote, setDraftNote] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(null);
+  const tickRef = useRef(null);
+
+  useEffect(() => {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(subjects)); } catch (e) {}
+  }, [subjects]);
+
+  useEffect(() => {
+    if (activeId == null) {
+      if (tickRef.current) clearInterval(tickRef.current);
+      return;
+    }
+    tickRef.current = setInterval(() => {
+      setSubjects((prev) => prev.map((s) => (s.id === activeId ? { ...s, seconds: s.seconds + 1 } : s)));
+    }, 1000);
+    return () => clearInterval(tickRef.current);
+  }, [activeId]);
+
+  const toggleTimer = useCallback((id) => setActiveId((cur) => (cur === id ? null : id)), []);
+  const resetTimer = useCallback((id) => setSubjects((prev) => prev.map((s) => (s.id === id ? { ...s, seconds: 0 } : s))), []);
+
+  const openEdit = (subject) => { setEditing(subject.id); setDraftName(subject.name); setDraftNote(subject.note || ""); };
+  const openNew = () => { setEditing("new"); setDraftName(""); setDraftNote(""); };
+  const closeEdit = () => { setEditing(null); setDraftName(""); setDraftNote(""); };
+
+  const saveEdit = () => {
+    const trimmed = draftName.trim();
+    if (!trimmed) return;
+    if (editing === "new") {
+      const newId = "subj-" + Date.now();
+      setSubjects((prev) => [...prev, { id: newId, name: trimmed, note: draftNote.trim(), colorIdx: prev.length % PALETTE.length, seconds: 0 }]);
+    } else {
+      setSubjects((prev) => prev.map((s) => (s.id === editing ? { ...s, name: trimmed, note: draftNote.trim() } : s)));
+    }
+    closeEdit();
+  };
+
+  const deleteSubject = (id) => {
+    setSubjects((prev) => prev.filter((s) => s.id !== id));
+    if (activeId === id) setActiveId(null);
+    setConfirmDelete(null);
+  };
+
+  const totalSeconds = subjects.reduce((sum, s) => sum + s.seconds, 0);
+  const Icon = (name, props) => React.createElement(lucide.createElement ? lucide.createElement : "span", props);
+
+  return (
+    <div style={{ minHeight: "100vh", paddingBottom: "3rem" }}>
+      <header style={{ background: "#1B2A41", color: "#FAF6EE", padding: "2rem 1.25rem 2.25rem", position: "relative", overflow: "hidden" }}>
+        <div style={{ position: "absolute", inset: 0, backgroundImage: "repeating-linear-gradient(135deg, rgba(255,255,255,0.035) 0px, rgba(255,255,255,0.035) 2px, transparent 2px, transparent 14px)" }} />
+        <div style={{ position: "relative", maxWidth: 720, margin: "0 auto" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
+            <div style={{ width: 38, height: 38, borderRadius: 10, background: "#C0392B", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, border: "2px solid rgba(255,255,255,0.25)", fontSize: "1.2rem" }}>📖</div>
+            <div>
+              <p style={{ margin: 0, fontSize: "0.72rem", letterSpacing: "0.14em", textTransform: "uppercase", color: "#C0392B", fontWeight: 700 }}>अभ्यास वेळापत्रक</p>
+              <h1 style={{ margin: "0.15rem 0 0", fontSize: "1.5rem", fontWeight: 800, fontFamily: "'Poppins', 'Noto Sans Devanagari', sans-serif" }}>Exam Prep Study Hub</h1>
+            </div>
+          </div>
+          <div style={{ marginTop: "1.4rem", display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
+            <div style={{ background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.15)", borderRadius: 12, padding: "0.6rem 1rem", flex: "1 1 140px" }}>
+              <p style={{ margin: 0, fontSize: "0.68rem", opacity: 0.7 }}>आजचा एकूण वेळ</p>
+              <p style={{ margin: "0.15rem 0 0", fontSize: "1.3rem", fontWeight: 700, fontFamily: "'Poppins', sans-serif", color: "#F2C75C" }}>{fmt(totalSeconds)}</p>
+            </div>
+            <div style={{ background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.15)", borderRadius: 12, padding: "0.6rem 1rem", flex: "1 1 140px" }}>
+              <p style={{ margin: 0, fontSize: "0.68rem", opacity: 0.7 }}>विषय</p>
+              <p style={{ margin: "0.15rem 0 0", fontSize: "1.3rem", fontWeight: 700, fontFamily: "'Poppins', sans-serif" }}>{subjects.length}</p>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main style={{ maxWidth: 720, margin: "0 auto", padding: "1.25rem 1.1rem 0" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: "0.9rem" }}>
+          <h2 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700, color: "#1B2A41" }}>तुमचे विषय</h2>
+          <button onClick={openNew} className="focus-ring" style={{ display: "flex", alignItems: "center", gap: "0.35rem", background: "#C0392B", color: "#FAF6EE", border: "none", borderRadius: 10, padding: "0.45rem 0.8rem", fontWeight: 600, fontSize: "0.85rem", cursor: "pointer" }}>
+            <span style={{ fontSize: "1rem", lineHeight: 1 }}>+</span> नवा विषय
+          </button>
+        </div>
+
+        {subjects.length === 0 && (
+          <div style={{ textAlign: "center", padding: "2.5rem 1rem", border: "2px dashed #D8CFBC", borderRadius: 16, color: "#7A7263" }}>
+            <p style={{ margin: 0, fontWeight: 600 }}>अजून कोणताही विषय नाही</p>
+            <p style={{ margin: "0.3rem 0 0", fontSize: "0.85rem" }}>सुरू करण्यासाठी "नवा विषय" वर टॅप करा.</p>
+          </div>
+        )}
+
+        <div style={{ display: "flex", flexDirection: "column", gap: "0.85rem" }}>
+          {subjects.map((s) => {
+            const color = PALETTE[s.colorIdx % PALETTE.length];
+            const isActive = activeId === s.id;
+            return (
+              <div key={s.id} className="card-anim" style={{ background: "#FFFFFF", border: `1.5px solid ${isActive ? color.tag : "#EAE3D3"}`, borderRadius: 16, padding: "1rem 1.1rem", boxShadow: isActive ? `0 6px 18px -6px ${color.tag}55` : "0 1px 3px rgba(27,42,65,0.06)", position: "relative", transition: "border-color 0.2s, box-shadow 0.2s" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: "0.75rem" }}>
+                  <div style={{ display: "flex", gap: "0.7rem", minWidth: 0 }}>
+                    <div style={{ width: 6, borderRadius: 4, background: color.tag, flexShrink: 0 }} />
+                    <div style={{ minWidth: 0 }}>
+                      <h3 style={{ margin: 0, fontSize: "1.02rem", fontWeight: 700, color: "#1B2A41", overflowWrap: "anywhere" }}>{s.name}</h3>
+                      {s.note && <p style={{ margin: "0.2rem 0 0", fontSize: "0.8rem", color: "#8A8270" }}>{s.note}</p>}
+                    </div>
+                  </div>
+                  <div style={{ display: "flex", gap: "0.35rem", flexShrink: 0 }}>
+                    <button onClick={() => openEdit(s)} className="focus-ring" aria-label="विषय संपादित करा" style={{ background: "#F4F1EA", border: "none", borderRadius: 8, width: 32, height: 32, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: "#1B2A41" }}>✎</button>
+                    <button onClick={() => setConfirmDelete(s.id)} className="focus-ring" aria-label="विषय काढा" style={{ background: "#F4F1EA", border: "none", borderRadius: 8, width: 32, height: 32, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: "#C0392B" }}>🗑</button>
+                  </div>
+                </div>
+
+                <div style={{ marginTop: "0.85rem", display: "flex", alignItems: "center", gap: "0.75rem" }}>
+                  <div style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700, fontSize: "1.15rem", color: isActive ? color.tag : "#1B2A41", letterSpacing: "0.02em", minWidth: 82 }}>{fmt(s.seconds)}</div>
+                  <div style={{ flex: 1, height: 6, background: color.soft, borderRadius: 4, overflow: "hidden" }}>
+                    <div style={{ height: "100%", width: isActive ? "100%" : "0%", background: color.tag, borderRadius: 4, transition: "width 0.4s ease", opacity: isActive ? 0.85 : 0 }} />
+                  </div>
+                  <button onClick={() => toggleTimer(s.id)} className="focus-ring" aria-label={isActive ? "थांबवा" : "सुरू करा"} style={{ background: isActive ? color.tag : color.soft, color: isActive ? "#fff" : color.tag, border: "none", borderRadius: 9, width: 36, height: 36, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0, fontSize: "0.95rem" }}>{isActive ? "❙❙" : "▶"}</button>
+                  <button onClick={() => resetTimer(s.id)} className="focus-ring" aria-label="वेळ रिसेट करा" style={{ background: "#F4F1EA", border: "none", borderRadius: 9, width: 36, height: 36, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: "#8A8270", flexShrink: 0 }}>↺</button>
+                </div>
+
+                {confirmDelete === s.id && (
+                  <div style={{ marginTop: "0.75rem", background: "#FBEAE8", border: "1px solid #E8B9B2", borderRadius: 10, padding: "0.6rem 0.75rem", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.5rem" }}>
+                    <span style={{ fontSize: "0.82rem", color: "#7A2E26" }}>हा विषय काढायचा?</span>
+                    <div style={{ display: "flex", gap: "0.4rem" }}>
+                      <button onClick={() => deleteSubject(s.id)} className="focus-ring" style={{ background: "#C0392B", color: "#fff", border: "none", borderRadius: 7, padding: "0.3rem 0.65rem", fontSize: "0.78rem", fontWeight: 600, cursor: "pointer" }}>काढा</button>
+                      <button onClick={() => setConfirmDelete(null)} className="focus-ring" style={{ background: "transparent", color: "#7A2E26", border: "1px solid #E8B9B2", borderRadius: 7, padding: "0.3rem 0.65rem", fontSize: "0.78rem", fontWeight: 600, cursor: "pointer" }}>नको</button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </main>
+
+      {editing && (
+        <div style={{ position: "fixed", inset: 0, background: "rgba(27,42,65,0.5)", display: "flex", alignItems: "flex-end", justifyContent: "center", zIndex: 50 }} onClick={closeEdit}>
+          <div onClick={(e) => e.stopPropagation()} style={{ background: "#FAF6EE", borderRadius: "20px 20px 0 0", width: "100%", maxWidth: 480, padding: "1.4rem 1.3rem 1.6rem", boxShadow: "0 -8px 30px rgba(0,0,0,0.2)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
+              <h3 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700, color: "#1B2A41" }}>{editing === "new" ? "नवा विषय जोडा" : "विषय संपादित करा"}</h3>
+              <button onClick={closeEdit} className="focus-ring" aria-label="बंद करा" style={{ background: "#F0EAD9", border: "none", borderRadius: 8, width: 30, height: 30, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: "#1B2A41" }}>✕</button>
+            </div>
+            <label style={{ fontSize: "0.78rem", fontWeight: 600, color: "#6B6354" }}>विषयाचे नाव</label>
+            <input autoFocus value={draftName} onChange={(e) => setDraftName(e.target.value)} placeholder="उदा. इतिहास" className="focus-ring" style={{ width: "100%", marginTop: "0.35rem", marginBottom: "0.9rem", padding: "0.65rem 0.8rem", borderRadius: 10, border: "1.5px solid #DCD3BD", fontSize: "0.95rem", background: "#fff", color: "#1B2A41" }} />
+            <label style={{ fontSize: "0.78rem", fontWeight: 600, color: "#6B6354" }}>टीप (पर्यायी)</label>
+            <input value={draftNote} onChange={(e) => setDraftNote(e.target.value)} placeholder="उदा. महत्त्वाचे टॉपिक्स" className="focus-ring" style={{ width: "100%", marginTop: "0.35rem", marginBottom: "1.2rem", padding: "0.65rem 0.8rem", borderRadius: 10, border: "1.5px solid #DCD3BD", fontSize: "0.9rem", background: "#fff", color: "#1B2A41" }} />
+            <button onClick={saveEdit} disabled={!draftName.trim()} className="focus-ring" style={{ width: "100%", background: draftName.trim() ? "#C0392B" : "#D8CFBC", color: "#fff", border: "none", borderRadius: 12, padding: "0.75rem", fontWeight: 700, fontSize: "0.95rem", cursor: draftName.trim() ? "pointer" : "not-allowed" }}>
+              ✓ {editing === "new" ? "विषय जोडा" : "जतन करा"}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    });
+  }
+</script>
+</body>
+</html>
